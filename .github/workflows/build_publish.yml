@@ -33,8 +33,37 @@ jobs:
           path: prebuilds
           retention-days: 1
 
+  build_wasm:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: lts/*
+      - name: Install Emscripten SDK
+        run: |
+          git clone https://github.com/emscripten-core/emsdk.git
+          cd emsdk
+          ./emsdk install latest
+          ./emsdk activate latest
+          echo "$PWD" >> $GITHUB_PATH
+      - run: npm ci --include=peer
+      - name: Build WASM
+        run: |
+          source emsdk/emsdk_env.sh
+          npm run prestart
+      - name: Verify WASM file
+        run: |
+          test -f tree-sitter-gdscript.wasm
+          ls -lh tree-sitter-gdscript.wasm
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wasm
+          path: tree-sitter-gdscript.wasm
+          retention-days: 1
+
   publish_npm:
-    needs: build_native_binaries
+    needs: [build_native_binaries, build_wasm]
     runs-on: ubuntu-slim
     steps:
       - uses: actions/checkout@v4
@@ -44,7 +73,7 @@ jobs:
           # https://docs.github.com/en/actions/use-cases-and-examples/publishing-packages/publishing-nodejs-packages#publishing-packages-to-the-npm-registry
           # https://github.com/actions/setup-node/issues/342
           # This is required to publish to npm.
-          registry-url: 'https://registry.npmjs.org'
+          registry-url: "https://registry.npmjs.org"
       - run: |
           node --version
           npm --version
@@ -55,7 +84,16 @@ jobs:
           path: prebuilds
           pattern: prebuilds-*
           merge-multiple: true
-      - run: ls -R prebuilds
+      - name: Download WASM artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: wasm
+          path: .
+      - name: Verify artifacts
+        run: |
+          test -f tree-sitter-gdscript.wasm || exit 1
+          ls -lh tree-sitter-gdscript.wasm
+          ls -R prebuilds | head -20
       - run: npm publish
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
