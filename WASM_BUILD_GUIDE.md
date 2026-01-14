@@ -577,6 +577,62 @@ npm start
 - You only edit documentation
 - You only edit corpus files
 
+## CI/CD Integration
+
+### GitHub Actions
+
+The project includes a GitHub Actions workflow that automatically builds WASM when you push a version tag:
+
+**File**: `.github/workflows/build_publish.yml`
+
+**Jobs**:
+
+- `build_wasm`: Installs Emscripten SDK and builds `tree-sitter-gdscript.wasm`
+- `build_native_binaries`: Builds native Node.js modules for multiple platforms
+- `publish_npm`: Publishes to npm (depends on both WASM and native builds)
+
+**Trigger**:
+
+```bash
+git tag -a v6.1.0
+git push --tags
+```
+
+### Testing with act Locally
+
+You can test the CI/CD pipeline locally using `act` (GitHub Actions runner):
+
+**Install act**:
+
+```bash
+# Install from releases
+# https://github.com/nektos/act/releases
+```
+
+**Run WASM build job**:
+
+```bash
+act -j build_wasm --platform ubuntu-latest=catthehacker/ubuntu:act-latest
+```
+
+**Copy artifacts from act containers**:
+
+After running act with podman, you can extract the built WASM file:
+
+```bash
+# Find running act containers
+podman ps -a | grep act
+
+# Copy WASM file from container
+podman cp <container_id>:/home/nathanael/Development/OSS/tree-sitter-gdscript/tree-sitter-gdscript.wasm .
+
+# Verify the file
+ls -lh tree-sitter-gdscript.wasm
+xxd tree-sitter-gdscript.wasm | head
+```
+
+**Note**: The WASM file is in `.gitignore` and not committed to the repository. It's built fresh each time in CI/CD.
+
 ## Reference
 
 ### Emscripten Documentation
